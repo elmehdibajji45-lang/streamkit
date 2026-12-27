@@ -196,7 +196,7 @@ class PortableObsTests(unittest.TestCase):
                 args, kwargs = popen_mock.call_args
                 self.assertEqual(args[0][1:], ["--portable"])
                 self.assertTrue(args[0][0].endswith("obs64.exe"))
-                self.assertEqual(Path(kwargs["cwd"]), dest / "bin" / "64bit")
+                self.assertEqual(Path(kwargs["cwd"]).resolve(), (dest / "bin" / "64bit").resolve())
 
     def test_scene_collection_rejects_remote_non_loopback_dashboard_url(self):
         with self.assertRaises(PortableObsError):

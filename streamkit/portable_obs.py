@@ -295,6 +295,11 @@ def build_portable_scene_collection(
     return collection
 
 
+def _write_lf(path: Path, content: str) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(content)
+
+
 def write_portable_obs_config(
     dest_dir: Union[str, os.PathLike],
     *,
@@ -308,10 +313,9 @@ def write_portable_obs_config(
         raise PortableObsError("obs_ws_port must be an integer between 1 and 65535")
 
     portable_marker = target / "portable_mode.txt"
-    portable_marker.write_text(
+    _write_lf(
+        portable_marker,
         "StreamKit portable OBS mode marker. Keep this file next to bin/64bit/obs64.exe.\n",
-        encoding="utf-8",
-        newline="\n",
     )
 
     config_root = target / "config" / "obs-studio"
@@ -321,14 +325,14 @@ def write_portable_obs_config(
     scenes_dir.mkdir(parents=True, exist_ok=True)
 
     fallback_html_path = config_root / "StreamKit-overlay-fallback.html"
-    fallback_html_path.write_text(
+    _write_lf(
+        fallback_html_path,
         render_overlay("offline", text="StreamKit Telemetry Offline — waiting for local StreamKit dashboard"),
-        encoding="utf-8",
-        newline="\n",
     )
 
     global_ini = config_root / "global.ini"
-    global_ini.write_text(
+    _write_lf(
+        global_ini,
         "\n".join(
             [
                 "[Basic]",
@@ -347,12 +351,11 @@ def write_portable_obs_config(
                 "",
             ]
         ),
-        encoding="utf-8",
-        newline="\n",
     )
 
     basic_ini = profile_dir / "basic.ini"
-    basic_ini.write_text(
+    _write_lf(
+        basic_ini,
         "\n".join(
             [
                 "[General]",
@@ -371,8 +374,6 @@ def write_portable_obs_config(
                 "",
             ]
         ),
-        encoding="utf-8",
-        newline="\n",
     )
 
     scene_path = scenes_dir / f"{PORTABLE_COLLECTION_NAME}.json"
@@ -380,7 +381,7 @@ def write_portable_obs_config(
         dashboard_url=dashboard_url,
         fallback_overlay_path=fallback_html_path,
     )
-    scene_path.write_text(json.dumps(collection, indent=2) + "\n", encoding="utf-8", newline="\n")
+    _write_lf(scene_path, json.dumps(collection, indent=2) + "\n")
 
     return {
         "portable_marker": str(portable_marker),
