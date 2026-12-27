@@ -36,13 +36,14 @@ The file uses local fonts and needs no server, credentials or network. The selec
 
 From a terminal, use `streamkit overlay brb --text "Back in five" --background transparent --out brb.html`. Use `offline` or `lowbitrate` for the other presets. Without `--out`, the command prints HTML. It will refuse to replace a file that already exists.
 
-### Generated BRB scene collection compatibility
+## Generated BRB scene collections
 
-Tested importing a throwaway BRB scene collection generated at StreamKit `main` (`682a029`) with:
+`streamkit brb` generates a JSON scene collection (`Live` and `BRB` scenes with a native text source: `text_gdiplus_v2` on Windows, `text_ft2_source_v2` on other platforms). To import and verify it in OBS Studio on Windows:
 
-```bash
-streamkit brb --text "StreamKit local preview" --out brb.json
-```
+1. Generate a throwaway collection: `streamkit brb --text "StreamKit local preview" --out brb.json`.
+2. In OBS Studio, open **Scene Collection → Import**, add `brb.json` (or place it in `%APPDATA%\obs-studio\basic\scenes\`), and select it under **Scene Collection**.
+3. Click the **BRB** scene in the **Scenes** dock to confirm **BRB Text** renders on the canvas and check **Help → Log Files** for any missing-source warnings.
+4. Close and reopen OBS Studio without CLI flags to confirm the collection, scenes, and text source persist.
 
 | OS | OBS Version | Text Source ID | `Live` & `BRB` Names | Text Visibility | Missing-Source Warnings | Persistence After Restart | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
