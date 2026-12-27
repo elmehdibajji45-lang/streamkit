@@ -13,6 +13,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import __version__
 from .encoders import VERIFIED_ON, get_encoder_profile, list_encoder_profiles, profiles_for_ingest
 from .ingest import mask_ingest, parse_ingest
+from .mediamtx import (
+    DEFAULT_MEDIAMTX_URL,
+    DEFAULT_TIMEOUT_S,
+    MediaMTXClient,
+    format_mediamtx_summary,
+)
 from .obs import brb_scene_collection
 from .portable_obs import (
     DEFAULT_DASHBOARD_URL,
@@ -139,6 +145,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="only show encoders that publish this protocol directly to the relay (rtmp or srt)",
     )
+
+    p_mediamtx = sub.add_parser("mediamtx", help="inspect MediaMTX v3 paths, SRT and RTMP connections")
+    p_mediamtx.add_argument(
+        "--url",
+        default=DEFAULT_MEDIAMTX_URL,
+        help=f"MediaMTX API base URL (default: {DEFAULT_MEDIAMTX_URL})",
+    )
+    p_mediamtx.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="request timeout in seconds")
+    p_mediamtx.add_argument("--page", type=int, default=None, help="fetch only this 0-based page index")
+    p_mediamtx.add_argument("--items-per-page", type=int, default=None, help="itemsPerPage query parameter")
+    p_mediamtx.add_argument("--json", action="store_true", help="output normalized JSON")
+    p_mediamtx.add_argument("target", choices=("paths", "srt", "rtmp"), help="resource to inspect")
 
     p_setup = sub.add_parser("setup", help="guided first-run setup, verification and diagnostics")
     setup_sub = p_setup.add_subparsers(dest="setup_command", required=True)
@@ -752,6 +770,18 @@ def main(argv: Optional[List[str]] = None) -> int:
                     "profiles": [profile.to_dict() for profile in list_encoder_profiles()],
                 }
             print(json.dumps(out, indent=2))
+        elif args.command == "mediamtx":
+            client = MediaMTXClient(args.url, timeout=args.timeout)
+            if args.target == "paths":
+                items = client.list_paths(page=args.page, items_per_page=args.items_per_page)
+            elif args.target == "srt":
+                items = client.list_srt_conns(page=args.page, items_per_page=args.items_per_page)
+            else:
+                items = client.list_rtmp_conns(page=args.page, items_per_page=args.items_per_page)
+            if args.json:
+                print(json.dumps({"target": args.target, "items": [item.to_dict() for item in items]}, indent=2))
+            else:
+                print(format_mediamtx_summary(args.target, items))
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

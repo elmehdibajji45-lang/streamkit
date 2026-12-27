@@ -185,6 +185,26 @@ streamkit setup verify
 streamkit setup diagnose --verify --out diagnostic.json
 streamkit setup export --out setup-export.json
 streamkit setup relay --out mediamtx.yml
+streamkit mediamtx --url http://127.0.0.1:9997 paths
+streamkit mediamtx --url http://127.0.0.1:9997 srt --json
+```
+
+`streamkit mediamtx` queries `/v3/paths/list`, `/v3/srtconns/list`, or `/v3/rtmpconns/list` (supporting `MEDIAMTX_API_USER` and `MEDIAMTX_API_PASSWORD` without printing credentials). Example JSON output:
+
+```json
+{
+  "target": "paths",
+  "items": [
+    {
+      "name": "main",
+      "ready": true,
+      "bytes_received": 1024000,
+      "bytes_sent": 512000,
+      "reader_count": 1,
+      "source_type": "srtConn"
+    }
+  ]
+}
 ```
 
 `streamkit setup` runs the interactive wizard. `streamkit setup --answers answers.json` runs it non-interactively. `streamkit setup show --reveal` prints real ingest URLs; keep that output private. `streamkit setup` and the dashboard Setup page share `~/.streamkit/setup.json` (override with `--config` or `streamkit dashboard --setup-path`).
