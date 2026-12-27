@@ -88,6 +88,22 @@ To import and verify the default collection in OBS Studio on Windows:
 | Windows (64-bit) | OBS Studio 33.0.3 | `text_gdiplus_v2` | Pass (`Live`, `BRB`) | Pass (`StreamKit local preview` rendered) | None | Pass (collection & scenes retained) | **Tested** |
 | macOS / Linux | Any | `text_ft2_source_v2` | — | — | — | — | **Untested** |
 
+### Portable OBS Studio on Windows (x64)
+
+To prepare an isolated portable OBS Studio instance (`33.0.3`) with `portable_mode.txt`, a disposable `StreamKit` profile, and `Live`, `Low bitrate`, and `BRB` scenes without touching your existing `%APPDATA%\obs-studio` settings:
+
+```bash
+streamkit setup portable-obs --dest C:\OBS-Portable
+```
+
+To use an already downloaded official Windows x64 ZIP instead of downloading:
+
+```bash
+streamkit setup portable-obs --dest C:\OBS-Portable --zip-path C:\Downloads\OBS-Studio-33.0.3-Windows-x64.zip
+```
+
+StreamKit verifies the published SHA-256 checksum before extraction, rejects unsafe archive paths, never stores stream keys or Twitch credentials, and keeps OBS WebSocket disabled/loopback-only by default. If you move the portable folder to a new path, keep `portable_mode.txt` next to `bin\64bit\obs64.exe` and verify that the `StreamKit Connection Overlay` browser source points to your local StreamKit dashboard URL (or `config\obs-studio\StreamKit-overlay-fallback.html` when telemetry is offline). Pass `--launch` only when you intentionally want to open portable OBS after setup.
+
 ![Cropped OBS Studio 33.0.3 BRB scene preview on Windows](../screenshots/obs-brb-windows-preview.png)
 
 ## 3. Send OBS to the relay

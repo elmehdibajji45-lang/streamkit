@@ -14,6 +14,14 @@ from . import __version__
 from .encoders import VERIFIED_ON, get_encoder_profile, list_encoder_profiles, profiles_for_ingest
 from .ingest import mask_ingest, parse_ingest
 from .obs import brb_scene_collection
+from .portable_obs import (
+    DEFAULT_DASHBOARD_URL,
+    OBS_PORTABLE_SHA256,
+    OBS_PORTABLE_ZIP_URL,
+    PortableObsError,
+    launch_portable_obs,
+    prepare_portable_obs,
+)
 from .overlays import BACKGROUNDS, OVERLAYS, render_overlay
 from .presets import check_ceiling, recommend_portrait_preset, recommend_preset, recommend_square_preset
 from .relay_config import load_relay_spec, relay_summary, write_mediamtx_config
@@ -163,6 +171,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup_relay.add_argument("--config", default=None, help="path to the setup config JSON file")
     p_setup_relay.add_argument("--out", required=True, help="path for the generated MediaMTX YAML")
     p_setup_relay.add_argument("--force", action="store_true", help="overwrite --out if it already exists")
+
+    p_portable_obs = setup_sub.add_parser(
+        "portable-obs",
+        help="prepare an isolated portable OBS Studio instance on Windows x64",
+    )
+    p_portable_obs.add_argument("--dest", required=True, help="isolated destination folder for portable OBS")
+    p_portable_obs.add_argument("--zip-path", default=None, help="use an already downloaded local OBS ZIP")
+    p_portable_obs.add_argument("--download-url", default=OBS_PORTABLE_ZIP_URL, help="OBS Windows x64 ZIP URL")
+    p_portable_obs.add_argument("--sha256", default=OBS_PORTABLE_SHA256, help="expected 64-char SHA-256 hex digest")
+    p_portable_obs.add_argument("--dashboard-url", default=DEFAULT_DASHBOARD_URL, help="local StreamKit dashboard URL")
+    p_portable_obs.add_argument("--force", action="store_true", help="replace an existing non-empty destination")
+    p_portable_obs.add_argument("--retries", type=int, default=2, help="download retry attempts")
+    p_portable_obs.add_argument("--launch", action="store_true", help="intentionally launch portable OBS after setup")
     return parser
 
 
@@ -587,6 +608,21 @@ def _run_setup_command(args: argparse.Namespace) -> int:
         config = _load_setup_or_fail(store)
         target = write_setup_relay(config, args.out, force=args.force)
         print(json.dumps({"config_path": str(target)}, indent=2))
+        return 0
+    if command == "portable-obs":
+        result = prepare_portable_obs(
+            args.dest,
+            zip_path=args.zip_path,
+            download_url=args.download_url,
+            expected_sha256=args.sha256,
+            dashboard_url=args.dashboard_url,
+            force=args.force,
+            retries=args.retries,
+        )
+        if args.launch:
+            proc = launch_portable_obs(args.dest, confirm=True)
+            result["launched_pid"] = proc.pid
+        print(json.dumps(result, indent=2))
         return 0
     raise ValueError(f"unknown setup command: {command!r}")
 
