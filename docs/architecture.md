@@ -61,7 +61,19 @@ flowchart LR
 1. **CLI and setup:** `streamkit setup` asks for deployment and encoder details, validates values and stores them through `SetupStore`. `streamkit setup relay` renders a MediaMTX YAML config. `streamkit setup verify` and the OBS probe only contact endpoints configured by the operator. Safe exports and diagnostic reports are redacted.
 2. **Dashboard startup:** `streamkit dashboard` starts the local server, loads setup/state/registry/alert stores and optionally starts local MediaMTX monitoring. The browser requests `GET /api/state`, subscribes to `/api/events` and receives `snapshot`, incremental `state` and `heartbeat` events.
 3. **Command flow:** the browser sends `POST /api/state/command` with the current `expected_revision`, an optional idempotency `command_id` and the required `X-Streamkit-Action` header. The server accepts, rejects with HTTP 409 or confirms the change, then broadcasts the new revision. The UI never shows a command as confirmed before the server accepts it.
-4. **Monitoring:** the server reads MediaMTX's loopback API and Prometheus metrics when reachable. Values are labelled by quality; missing or stale data stays unavailable. Remote relay deployments show monitoring as unavailable unless a local tunnel exposes the loopback API (tracked in issue #184).
+4. **Monitoring:** the server reads MediaMTX's loopback API and Prometheus metrics when reachable. Values are labelled by quality; missing or stale data stays unavailable. Remote relay deployments show monitoring as unavailable by default, or can opt in to `tunnel_monitoring` on a local loopback port (`tunnel_api_port`) forwarded over SSH.
+
+### Remote relay metrics over a local SSH tunnel
+
+When MediaMTX runs on a remote host (such as a VPS or home server) and StreamKit runs on your studio computer, keep the MediaMTX API bound to loopback on the relay host and forward it locally:
+
+- **Relay host:** runs `mediamtx mediamtx.yml` with the MediaMTX API listening only on `127.0.0.1:9997` (never exposed publicly).
+- **Studio / StreamKit host:** runs the SSH client, `streamkit dashboard`, and OBS Studio. Forward a local loopback port to the relay's loopback API, for example:
+  ```sh
+  ssh -N -L 19997:127.0.0.1:9997 <user>@<relay-host>
+  ```
+- **Opt-in configuration:** enable `tunnel_monitoring` with `tunnel_api_port: 19997` in setup. StreamKit probes only `http://127.0.0.1:19997/v3/paths/list`, displays `Local SSH tunnel` as the measurement source, and clears stale bitrate samples if the tunnel moves or disconnects.
+- **Privacy and separation:** no SSH keys, credentials, or private relay URLs appear in the dashboard renderer or logs. Direct remote WebSocket access and the authenticated overlay (`STREAMKIT_OVERLAY_TOKEN`) remain separate.
 5. **OBS:** the setup wizard and dashboard run a real obs-websocket 5 probe and can list scenes. Live scene switching, stream start/stop and encoder control are not connected yet; disabled controls and planned modules say so explicitly.
 
 ## Local storage

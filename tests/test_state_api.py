@@ -625,6 +625,85 @@ class StateApiTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("--tls-cert and --tls-key", stderr.getvalue())
 
+    def test_tunnel_monitoring_live_low_dropped_recovered_and_disconnected_reach_dashboard_and_overlay(self):
+        from test_state import FakeMediaMTXApi
+
+        with FakeMediaMTXApi() as stub:
+            cfg = SetupConfig(
+                deployment="vps",
+                advertise_host="secret-vps.internal.example",
+                stream_key="tunnel-stream-secret",
+                tunnel_monitoring=True,
+                tunnel_api_port=stub.port,
+                low_bitrate_kbps=1000.0,
+            )
+            SetupStore(self.setup_path).save(cfg)
+            server, base = self.start_server(monitor_probe=None)
+            overlay_headers = {"X-Streamkit-Action": "overlay:status"}
+
+            # 1. Live (above threshold): 250,000 bytes/s = 2000 kbps
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": True, "bytesReceived": 100_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=10.0):
+                server.state_service.poll_monitoring(now=time.time())
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": True, "bytesReceived": 350_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=11.0):
+                server.state_service.poll_monitoring(now=time.time())
+
+            status, snap = self.request_json(base + "/api/state")
+            self.assertEqual(status, 200)
+            self.assertEqual(snap["stream"]["source"], "Local SSH tunnel")
+            self.assertEqual(snap["stream"]["status"], "live")
+            self.assertEqual(snap["stream"]["quality"]["status"], "stable")
+            self.assertEqual(snap["stream"]["bitrate_kbps"], 2000.0)
+            status, overlay = self.request_json(base + "/api/overlay/connection", headers=overlay_headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(overlay, {"status": "stable", "bitrate_kbps": 2000.0})
+
+            # 2. Low (below 1000 kbps): 50,000 bytes/s = 400 kbps
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": True, "bytesReceived": 400_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=12.0):
+                server.state_service.poll_monitoring(now=time.time())
+            _, snap = self.request_json(base + "/api/state")
+            self.assertEqual(snap["stream"]["quality"]["status"], "low")
+            _, overlay = self.request_json(base + "/api/overlay/connection", headers=overlay_headers)
+            self.assertEqual(overlay, {"status": "low", "bitrate_kbps": 400.0})
+
+            # 3. Dropped (ready: False)
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": False, "bytesReceived": 400_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=13.0):
+                server.state_service.poll_monitoring(now=time.time())
+            _, snap = self.request_json(base + "/api/state")
+            self.assertEqual(snap["stream"]["status"], "offline")
+            self.assertIsNone(snap["stream"]["bitrate_kbps"])
+            _, overlay = self.request_json(base + "/api/overlay/connection", headers=overlay_headers)
+            self.assertEqual(overlay, {"status": "offline", "bitrate_kbps": None})
+
+            # 4. Recovered (fresh samples -> measuring -> stable)
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": True, "bytesReceived": 500_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=14.0):
+                server.state_service.poll_monitoring(now=time.time())
+            stub.payload = {"items": [{"name": "tunnel-stream-secret", "ready": True, "bytesReceived": 750_000, "bytesSent": 0}]}
+            with mock.patch("streamkit.state.time.monotonic", return_value=15.0):
+                server.state_service.poll_monitoring(now=time.time())
+            _, snap = self.request_json(base + "/api/state")
+            self.assertEqual(snap["stream"]["status"], "live")
+            self.assertEqual(snap["stream"]["quality"]["status"], "stable")
+            self.assertEqual(snap["stream"]["bitrate_kbps"], 2000.0)
+            _, overlay = self.request_json(base + "/api/overlay/connection", headers=overlay_headers)
+            self.assertEqual(overlay, {"status": "stable", "bitrate_kbps": 2000.0})
+
+            # 5. Tunnel disconnected -> clears stale rates and exposes unavailable state
+            stub.fail = True
+            server.state_service.poll_monitoring(now=time.time())
+            _, snap = self.request_json(base + "/api/state")
+            self.assertEqual(snap["monitoring"]["status"], "unavailable")
+            self.assertEqual(snap["monitoring"]["error_code"], "tunnel_unreachable")
+            self.assertEqual(snap["stream"]["source"], "Local SSH tunnel")
+            self.assertIsNone(snap["stream"]["bitrate_kbps"])
+            self.assertNotIn("tunnel-stream-secret", json.dumps(snap))
+            _, overlay = self.request_json(base + "/api/overlay/connection", headers=overlay_headers)
+            self.assertEqual(overlay, {"status": "unavailable", "bitrate_kbps": None})
+
 
 if __name__ == "__main__":
     unittest.main()

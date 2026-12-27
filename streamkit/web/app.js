@@ -1296,7 +1296,7 @@
         <article class="card metric-card"><header class="card-head"><div class="card-title"><span class="card-icon">${icon("arrow-down")}</span><h3>Incoming bitrate</h3></div>${qualityBadge(q)}</header><div class="card-body"><div class="metric-value">${esc(fmtKbps(s.bitrate_kbps))}</div><p class="note-line">${esc(q.basis || "No measured bitrate is available.")}</p><div class="card-foot"><span class="meta-chip">${icon("clock")}${mon.updated_at ? esc(fmtRelative(mon.updated_at)) : "Not sampled"}</span></div></div></article>
         <article class="card metric-card"><header class="card-head"><div class="card-title"><span class="card-icon">${icon("arrow-up")}</span><h3>Outgoing bitrate</h3></div></header><div class="card-body"><div class="metric-value">${esc(fmtKbps(s.outgoing_bitrate_kbps))}</div><p class="note-line">Measured from relay bytes sent to readers. ${esc(q.label || "Unavailable")}.</p><div class="card-foot"><span class="meta-chip">${icon("live")}${esc(s.active_ingest || "No active ingest")}</span></div></div></article>
         <article class="card metric-card"><header class="card-head"><div class="card-title"><span class="card-icon">${icon("clock")}</span><h3>Connection health</h3></div>${badge(s.status_label || "Unavailable", streamBadgeTone(s.status))}</header><div class="card-body"><div class="metric-value">${esc(fmtDuration(s.uptime_seconds))}</div><p class="note-line">Stream uptime from relay online time. Active source: <span class="mono">${esc(s.active_source || "—")}</span>.</p><div class="card-foot"><span class="meta-chip">${icon("shield")}${s.measured ? (s.stale ? "Stale data" : "Measured") : "Not measured"}</span></div></div></article>
-        <article class="card metric-card"><header class="card-head"><div class="card-title"><span class="card-icon">${icon("network")}</span><h3>Relay API</h3></div>${badge(measured ? "Measured" : "Unavailable", measured ? "success" : "neutral")}</header><div class="card-body"><div class="metric-value metric-value-sm">${esc(mon.status === "measured" ? "MediaMTX reachable" : "No measurement")}</div><p class="note-line">${esc(mon.note || "No monitoring sample yet.")}</p><div class="card-foot"><span class="mono note-line">${esc(mon.api_url || "No API URL")}</span></div></div></article>
+        <article class="card metric-card"><header class="card-head"><div class="card-title"><span class="card-icon">${icon("network")}</span><h3>Relay API</h3></div>${badge(measured ? "Measured" : "Unavailable", measured ? "success" : "neutral")}</header><div class="card-body"><div class="metric-value metric-value-sm">${esc(mon.status === "measured" ? (mon.source === "Local SSH tunnel" ? "Tunnel reachable" : "MediaMTX reachable") : "No measurement")}</div><p class="note-line">${esc(mon.note || "No monitoring sample yet.")}</p><div class="card-foot"><span class="meta-chip">${icon("shield")}${esc(mon.source || "MediaMTX API")}</span><span class="mono note-line">${esc(mon.api_url || "No API URL")}</span></div></div></article>
       </div>
       ${!measured ? stateBox(mon.error_code === "remote_relay" ? "warning" : "warning", "alert", "Relay monitoring is unavailable", mon.note || "No measured data is available.") : ""}
       <div class="content-grid">
@@ -2021,6 +2021,8 @@ function renderSettingsContent() {
     $("#setup-stream-key").value = "";
     $("#setup-backup-enabled").checked = Boolean(c.backup_stream_key_masked);
     $("#setup-backup-key").value = "";
+    $("#setup-tunnel-monitoring").checked = Boolean(c.tunnel_monitoring);
+    $("#setup-tunnel-api-port").value = c.tunnel_api_port ?? "";
     $("#setup-obs-host").value = c.obs_host;
     $("#setup-obs-port").value = c.obs_port;
     $("#setup-obs-tls").checked = Boolean(c.obs_tls);
@@ -2046,6 +2048,8 @@ function renderSettingsContent() {
       streamKey: $("#setup-stream-key").value.trim(),
       backupEnabled: $("#setup-backup-enabled").checked,
       backupKey: $("#setup-backup-key").value.trim(),
+      tunnelMonitoring: $("#setup-tunnel-monitoring").checked,
+      tunnelApiPort: $("#setup-tunnel-api-port").value.trim(),
       obsHost: $("#setup-obs-host").value.trim(),
       obsPort: $("#setup-obs-port").value.trim(),
       obsTls: $("#setup-obs-tls").checked,
@@ -2064,6 +2068,10 @@ function renderSettingsContent() {
       rtmp_port: setupNumber("#setup-rtmp-port", "RTMP port", { integer: true, min: 1 }),
       srt_port: setupNumber("#setup-srt-port", "SRT port", { integer: true, min: 1 }),
       srt_min_latency_ms: setupNumber("#setup-srt-latency", "SRT latency", { integer: true, min: 1 }),
+      tunnel_monitoring: draft.tunnelMonitoring,
+      tunnel_api_port: draft.tunnelMonitoring
+        ? setupNumber("#setup-tunnel-api-port", "Local tunnel API port", { integer: true, min: 1, max: 65535 })
+        : (draft.tunnelApiPort ? setupNumber("#setup-tunnel-api-port", "Local tunnel API port", { integer: true, min: 1, max: 65535 }) : null),
     };
     if (draft.streamKey) payload.stream_key = draft.streamKey;
     if (!draft.backupEnabled) payload.backup_stream_key = null;

@@ -409,6 +409,17 @@
                   <span class="setup-hint">Failover switches sources when the main source drops. It is not network bonding.</span>
                 </div>
               </div>
+              <div class="setup-subhead"><strong>Local SSH tunnel monitoring (optional)</strong></div>
+              <div class="setup-grid-2">
+                <div class="setup-field">
+                  <label class="setup-check"><input id="setup-tunnel-monitoring" type="checkbox"> Monitor remote MediaMTX through a local loopback tunnel</label>
+                  <span class="setup-hint">Opt-in for remote relays. StreamKit only connects to 127.0.0.1 and never exposes the MediaMTX API publicly.</span>
+                </div>
+                <label class="setup-field">Local tunnel API port (127.0.0.1)
+                  <input id="setup-tunnel-api-port" type="number" min="1" max="65535" step="1" placeholder="19997">
+                  <span class="setup-hint">Example: <code>ssh -N -L 19997:127.0.0.1:9997 &lt;user&gt;@&lt;relay-host&gt;</code></span>
+                </label>
+              </div>
               <div class="setup-subhead"><strong>Connection details</strong> <span class="setup-hint">Use these URLs to send video to MediaMTX. The StreamKit dashboard stays local. Stream keys stay hidden until you reveal or copy them.</span></div>
               <div class="setup-endpoints" id="setup-endpoints"></div>
               <div class="setup-subhead"><strong>Deployment notes</strong></div>

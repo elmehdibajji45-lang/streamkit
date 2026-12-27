@@ -233,6 +233,8 @@ class SetupConfig:
     srt_min_latency_ms: int = 120
     api_port: int = 9997
     metrics_port: int = 9998
+    tunnel_monitoring: bool = False
+    tunnel_api_port: Optional[int] = None
     stream_key: str = "main"
     backup_stream_key: Optional[str] = None
     obs_host: str = "127.0.0.1"
@@ -268,6 +270,12 @@ class SetupConfig:
         object.__setattr__(self, "srt_port", _port(self.srt_port, "srt_port"))
         object.__setattr__(self, "api_port", _port(self.api_port, "api_port"))
         object.__setattr__(self, "metrics_port", _port(self.metrics_port, "metrics_port"))
+        if not isinstance(self.tunnel_monitoring, bool):
+            raise ValueError("tunnel_monitoring must be true or false")
+        if self.tunnel_api_port is not None:
+            object.__setattr__(self, "tunnel_api_port", _port(self.tunnel_api_port, "tunnel_api_port"))
+        if self.tunnel_monitoring and self.tunnel_api_port is None:
+            raise ValueError("tunnel_api_port is required when tunnel_monitoring is enabled")
         if isinstance(self.srt_min_latency_ms, bool) or not isinstance(self.srt_min_latency_ms, int):
             raise ValueError("srt_min_latency_ms must be an integer")
         if not 1 <= self.srt_min_latency_ms <= 60000:
@@ -343,6 +351,8 @@ class SetupConfig:
             "srt_min_latency_ms": self.srt_min_latency_ms,
             "api_port": self.api_port,
             "metrics_port": self.metrics_port,
+            "tunnel_monitoring": self.tunnel_monitoring,
+            "tunnel_api_port": self.tunnel_api_port,
             "stream_key": self.stream_key,
             "backup_stream_key": self.backup_stream_key,
             "obs_host": self.obs_host,
@@ -394,6 +404,8 @@ class SetupConfig:
                 "srt_min_latency_ms": self.srt_min_latency_ms,
                 "api_port": self.api_port,
                 "metrics_port": self.metrics_port,
+                "tunnel_monitoring": self.tunnel_monitoring,
+                "tunnel_api_port": self.tunnel_api_port,
                 "stream_key_configured": True,
                 "backup_stream_key_configured": self.backup_stream_key is not None,
                 "obs_host": self.obs_host,
@@ -591,6 +603,8 @@ def public_setup_payload(config: SetupConfig, *, configured: bool = True) -> Dic
             "srt_min_latency_ms": config.srt_min_latency_ms,
             "api_port": config.api_port,
             "metrics_port": config.metrics_port,
+            "tunnel_monitoring": config.tunnel_monitoring,
+            "tunnel_api_port": config.tunnel_api_port,
             "stream_key_masked": mask_secret(config.stream_key),
             "stream_key_configured": True,
             "backup_stream_key_masked": (
@@ -675,6 +689,8 @@ _NON_SECRET_UPDATE_FIELDS = {
     "srt_min_latency_ms",
     "api_port",
     "metrics_port",
+    "tunnel_monitoring",
+    "tunnel_api_port",
     "obs_host",
     "obs_port",
     "obs_tls",
@@ -970,6 +986,24 @@ def verify_setup(
         if config.backup_stream_key is not None:
             expected_paths.append(config.backup_stream_key)
         ok, detail, data = _probe_relay_api(config.api_port, timeout, expected_paths)
+        checks.append(
+            _check(
+                "server_availability",
+                "Server availability",
+                "ok" if ok else "failed",
+                detail,
+                data,
+            )
+        )
+    elif config.tunnel_monitoring and config.tunnel_api_port is not None:
+        expected_paths = [config.stream_key]
+        if config.backup_stream_key is not None:
+            expected_paths.append(config.backup_stream_key)
+        ok, detail, data = _probe_relay_api(config.tunnel_api_port, timeout, expected_paths)
+        if ok:
+            detail = f"{detail} (via local loopback tunnel)"
+        else:
+            detail = f"{detail}. Check that your SSH tunnel is running on 127.0.0.1:{config.tunnel_api_port}."
         checks.append(
             _check(
                 "server_availability",
