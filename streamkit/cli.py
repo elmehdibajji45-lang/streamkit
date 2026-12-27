@@ -87,6 +87,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_brb = sub.add_parser("brb", help="generate a minimal OBS scene collection with a BRB scene")
     p_brb.add_argument("--text", default="Be right back")
     p_brb.add_argument("--image", default=None, help="path to an image shown in the BRB scene")
+    p_brb.add_argument(
+        "--text-source",
+        choices=("text_gdiplus_v2", "text_ft2_source_v2"),
+        default="text_gdiplus_v2",
+        help="OBS text source ID (text_gdiplus_v2 on Windows, text_ft2_source_v2 on Linux/macOS)",
+    )
     p_brb.add_argument("--out", default=None, help="write JSON to this file instead of stdout")
 
     p_dash = sub.add_parser("dashboard", help="serve the local web dashboard")
@@ -657,7 +663,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             }
             print(json.dumps(out, indent=2))
         elif args.command == "brb":
-            collection = brb_scene_collection(text=args.text, image_path=args.image)
+            collection = brb_scene_collection(
+                text=args.text,
+                image_path=args.image,
+                text_source_id=args.text_source,
+            )
             data = json.dumps(collection, indent=2)
             if args.out:
                 with open(args.out, "w", encoding="utf-8") as handle:

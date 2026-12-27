@@ -1,5 +1,9 @@
+import io
+import json
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
+from streamkit.cli import main as cli_main
 from streamkit.obs import brb_scene_collection
 
 
@@ -105,6 +109,43 @@ class BrbSceneCollectionValidationTests(unittest.TestCase):
                         [item["sourceName"] for item in sources[1]["settings"]["items"]],
                         [source_name],
                     )
+
+
+class BrbCliTextSourceTests(unittest.TestCase):
+    def _run_brb(self, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                code = cli_main(["brb", *argv])
+            except SystemExit as exc:
+                code = int(exc.code) if isinstance(exc.code, int) else 1
+        return code, out.getvalue(), err.getvalue()
+
+    def test_cli_defaults_to_windows_text_source(self):
+        code, stdout, _ = self._run_brb("--text", "Back soon")
+        self.assertEqual(code, 0)
+        col = json.loads(stdout)
+        text_src = [s for s in col["sources"] if s["name"] == "BRB Text"][0]
+        self.assertEqual(text_src["id"], "text_gdiplus_v2")
+
+    def test_cli_supports_text_ft2_source_v2(self):
+        code, stdout, _ = self._run_brb("--text", "Back soon", "--text-source", "text_ft2_source_v2")
+        self.assertEqual(code, 0)
+        col = json.loads(stdout)
+        text_src = [s for s in col["sources"] if s["name"] == "BRB Text"][0]
+        self.assertEqual(text_src["id"], "text_ft2_source_v2")
+
+    def test_cli_rejects_invalid_text_source(self):
+        code, _, stderr = self._run_brb("--text-source", "invalid_source")
+        self.assertEqual(code, 2)
+        self.assertIn("invalid choice", stderr)
+
+    def test_cli_image_only_still_works(self):
+        code, stdout, _ = self._run_brb("--text", "", "--image", "C:/overlay.png", "--text-source", "text_ft2_source_v2")
+        self.assertEqual(code, 0)
+        col = json.loads(stdout)
+        self.assertEqual([s["name"] for s in col["sources"]], ["Live", "BRB", "BRB Image"])
 
 
 if __name__ == "__main__":

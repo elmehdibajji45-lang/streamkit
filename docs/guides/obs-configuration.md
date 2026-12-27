@@ -40,7 +40,9 @@ From a terminal, use `streamkit overlay brb --text "Back in five" --background t
 
 `streamkit brb` generates a JSON scene collection (`Live` and `BRB` scenes with a native text source: `text_gdiplus_v2` on Windows, `text_ft2_source_v2` on other platforms). To import and verify it in OBS Studio on Windows:
 
-1. Generate a throwaway collection: `streamkit brb --text "StreamKit local preview" --out brb.json`.
+1. Generate a throwaway collection:
+   - Windows (default): `streamkit brb --text "StreamKit local preview" --out brb.json`
+   - Linux / macOS: `streamkit brb --text "StreamKit local preview" --text-source text_ft2_source_v2 --out brb.json` *(JSON generation is covered by unit tests; live OBS Studio import on Linux/macOS is untested.)*
 2. In OBS Studio, open **Scene Collection → Import**, add `brb.json` (or place it in `%APPDATA%\obs-studio\basic\scenes\`), and select it under **Scene Collection**.
 3. Click the **BRB** scene in the **Scenes** dock to confirm **BRB Text** renders on the canvas and check **Help → Log Files** for any missing-source warnings.
 4. Close and reopen OBS Studio without CLI flags to confirm the collection, scenes, and text source persist.
