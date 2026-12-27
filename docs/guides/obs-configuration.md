@@ -36,6 +36,21 @@ The file uses local fonts and needs no server, credentials or network. The selec
 
 From a terminal, use `streamkit overlay brb --text "Back in five" --background transparent --out brb.html`. Use `offline` or `lowbitrate` for the other presets. Without `--out`, the command prints HTML. It will refuse to replace a file that already exists.
 
+### Generated BRB scene collection compatibility
+
+Tested importing a throwaway BRB scene collection generated at StreamKit `main` (`682a029`) with:
+
+```bash
+streamkit brb --text "StreamKit local preview" --out brb.json
+```
+
+| OS | OBS Version | Text Source ID | `Live` & `BRB` Names | Text Visibility | Missing-Source Warnings | Persistence After Restart | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Windows (64-bit) | OBS Studio 33.0.3 | `text_gdiplus_v2` | Pass (`Live`, `BRB`) | Pass (`StreamKit local preview` rendered) | None | Pass (collection & scenes retained) | **Tested** |
+| macOS / Linux | Any | `text_ft2_source_v2` | — | — | — | — | **Untested** |
+
+![Cropped OBS Studio 33.0.3 BRB scene preview on Windows](../screenshots/obs-brb-windows-preview.png)
+
 ## 3. Send OBS to the relay
 
 In OBS open **Settings → Stream**:
